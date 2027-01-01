@@ -9,6 +9,8 @@ _FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}|~{3,})\s*(.*)$")
 _HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 _HTML_HEADING = re.compile(r"^ {0,3}<h([1-6])(?:\s[^>]*)?>(.*?)</h\1>\s*$", re.IGNORECASE)
 _SETEXT = re.compile(r"^ {0,3}(=+|-+)\s*$")
+_DIVIDER = re.compile(r"^ {0,3}([-*_])(?:\s*\1){2,}\s*$")
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 _IGNORE = re.compile(
     r"(?:<!--\s*winreadme:\s*ignore\b([\w\s,-]*?)\s*-->"
     r"|\{\s*/\*\s*winreadme:\s*ignore\b([\w\s,-]*?)\s*\*/\s*\})",
@@ -102,7 +104,9 @@ def _read_pre(block: Block, lines: List[str], index: int, quoted: bool) -> int:
 def parse_blocks(text: str) -> List[Block]:
     blocks: List[Block] = []
     headings: List[Tuple[int, int, str]] = []  # (level, line number, title)
-    prose: List[str] = []; last_prose_number = 0  # text lines since the last heading or block
+    prose: List[str] = []  # text lines since the last heading or block
+    last_prose_number = 0
+    in_list = prose_quoted = False  # where the paragraph being read began
     block: Optional[Block] = None  # the block being read
     fence = ""
     quoted_block = False  # True when the open block started inside a quote
@@ -163,9 +167,10 @@ def parse_blocks(text: str) -> List[Block]:
                 waiting, block = block, None
             continue
 
+        goes_on = bool(prose) and last_prose_number == number - 1
         heading = _HEADING.match(line)
         html_heading = _HTML_HEADING.match(line)
-        setext = _SETEXT.match(line) if prose and last_prose_number == number - 1 else None
+        setext = _SETEXT.match(line) if goes_on and not in_list and quoted == prose_quoted else None
         if setext or heading or html_heading:
             if setext:
                 level = 1 if setext.group(1).startswith("=") else 2
@@ -178,8 +183,18 @@ def parse_blocks(text: str) -> List[Block]:
             headings = [h for h in headings if h[0] < level]
             headings.append((level, at, title))
             prose, waiting = [], None
+            in_list = False
         elif line.strip():
-            prose.append(line.strip()); last_prose_number = number
+            divider = _DIVIDER.match(line)
+            if divider:
+                in_list = False
+            elif _LIST_ITEM.match(line):
+                in_list, prose_quoted = True, quoted
+            elif not goes_on:
+                # An indented paragraph after a list item still belongs to it.
+                in_list, prose_quoted = in_list and line[:2].isspace(), quoted
+            prose.append(line.strip())
+            last_prose_number = 0 if divider else number
             if waiting is not None:
                 waiting.follow_up = line.strip()
                 waiting = None

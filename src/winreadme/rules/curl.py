@@ -1,6 +1,6 @@
 """curl -fsSL url"""
 
-from ..powershell import escape_json
+from ..powershell import escape_json, json_note
 from ..shell import split_words
 from . import Match, Rule
 from .dev_null import fix_curl_output
@@ -29,7 +29,8 @@ def check(command):
             yield Match(segment, note=INSTALL_NOTE)
         elif has_options:
             fixed = fix_curl_output(segment)
-            yield Match(segment, "curl.exe" + escape_json(fixed[len("curl") :]))
+            suggestion = "curl.exe" + escape_json(fixed[len("curl") :])
+            yield Match(segment, suggestion, json_note(segment))
 
 
 RULE = Rule("curl", 'In Windows PowerShell, "curl" is not the real curl command', check)
