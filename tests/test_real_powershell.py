@@ -110,7 +110,10 @@ def test_suggestion_works_where_the_original_fails(tmp_path, rule_id, command, p
 
 def test_command_v_finds_executable(tmp_path):
     command = "command -v cmd.exe"
-    assert run(command, tmp_path).returncode != 0
+    # PowerShell may try Get-Command for "command" and return no matches
+    # without an error. Check whether it actually found the executable.
+    original = run(f"({command}).Name", tmp_path)
+    assert original.returncode != 0 or original.stdout.strip().lower() != "cmd.exe"
 
     (suggestion,) = suggestions("command-v", command)
     # Check the resolved name directly instead of relying on table formatting.
