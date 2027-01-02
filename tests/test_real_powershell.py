@@ -49,7 +49,6 @@ def run(command, folder):
 @pytest.mark.parametrize(
     "rule_id, command, proof, expected",
     [
-        ("command-v", "command -v cmd.exe", "$?", "True"),
         ("dev-null", "echo hello > /dev/null", "echo done", "done"),
         ("dev-null", "echo hello 2>/dev/null", "", "hello"),
         ("export", "export KEY=abc", "$env:KEY", "abc"),
@@ -107,6 +106,17 @@ def test_suggestion_works_where_the_original_fails(tmp_path, rule_id, command, p
     assert result.returncode == 0, result.stderr
     output = "\n".join(line.strip() for line in result.stdout.splitlines() if line.strip())
     assert output.endswith(expected)
+
+
+def test_command_v_finds_executable(tmp_path):
+    command = "command -v cmd.exe"
+    assert run(command, tmp_path).returncode != 0
+
+    (suggestion,) = suggestions("command-v", command)
+    # Check the resolved name directly instead of relying on table formatting.
+    result = run(f"({suggestion}).Name", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().lower() == "cmd.exe"
 
 
 def test_echo_suggestions_write_utf8_with_a_single_bom(tmp_path):
