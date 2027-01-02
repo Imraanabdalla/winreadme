@@ -49,6 +49,7 @@ def run(command, folder):
 @pytest.mark.parametrize(
     "rule_id, command, proof, expected",
     [
+        ("command-v", "command -v cmd.exe", "$?", "True"),
         ("dev-null", "echo hello > /dev/null", "echo done", "done"),
         ("dev-null", "echo hello 2>/dev/null", "", "hello"),
         ("export", "export KEY=abc", "$env:KEY", "abc"),
